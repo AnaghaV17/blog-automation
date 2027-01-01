@@ -1,170 +1,173 @@
 "use client";
 
-import { getDomain, getTitle, getPreview } from "@/lib/api";
+import { categoryMeta, formatDate, getDomain, getPreview } from "@/lib/api";
 import type { Post } from "@/types/post";
 
 interface PostCardProps {
   post: Post;
-  categoryColor: string;
-  categoryIcon: string;
   onApprove?: (id: number) => void;
   onReject?: (id: number) => void;
   onDelete?: (id: number) => void;
   onEdit?: (post: Post) => void;
   onApprovePublish?: (id: number) => void;
-  processingStage?: string;
   onAbort?: (id: number) => void;
   variant?: "awaiting" | "processing" | "pending" | "approved" | "rejected" | "aborted" | "failed";
   checking?: boolean;
 }
 
-export const STATUS_LABELS: Record<string, string> = {
-  awaiting_processing_approval: "Awaiting Processing Approval",
-  processing: "Processing",
-  pending: "Pending Review",
-  approved: "Published",
-  processing_rejected: "Rejected",
-  processing_aborted: "Aborted",
-  processing_failed: "Failed",
+const STAGE_LABELS: Record<string, string> = {
+  queued: "Queued",
+  waiting_in_queue: "Waiting in queue",
+  searching_web: "Searching the web",
+  generating_content: "Generating content",
+  calling_gemini_api: "Calling AI",
+  finalizing: "Finalizing",
 };
 
-export const STATUS_BADGE: Record<string, string> = {
-  awaiting_processing_approval: "bg-amber-100 text-amber-700 border-amber-400",
-  processing: "bg-blue-100 text-blue-700 border-blue-400",
-  pending: "bg-purple-100 text-purple-700 border-purple-400",
-  approved: "bg-emerald-100 text-emerald-700 border-emerald-400",
-  processing_rejected: "bg-rose-100 text-rose-700 border-rose-400",
-  processing_aborted: "bg-orange-100 text-orange-700 border-orange-400",
-  processing_failed: "bg-red-100 text-red-700 border-red-400",
-};
+const buttonBase =
+  "inline-flex items-center rounded-md px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+
+const buttonPrimary = `${buttonBase} bg-stone-900 text-white hover:bg-stone-800`;
+const buttonSecondary = `${buttonBase} border border-stone-300 bg-white text-stone-700 hover:bg-stone-50`;
+const buttonDanger = `${buttonBase} text-stone-500 hover:text-rose-700`;
 
 export function PostCard({
   post,
-  categoryColor,
-  categoryIcon,
   onApprove,
   onReject,
   onDelete,
   onEdit,
   onApprovePublish,
-  processingStage,
   onAbort,
   variant,
   checking,
 }: PostCardProps) {
-  const stageText: Record<string, string> = {
-    queued: "📋 Queued",
-    waiting_in_queue: "⏳ Waiting in queue",
-    searching_web: "🔍 Searching web...",
-    generating_content: "✍️ Generating content...",
-    calling_gemini_api: "⚡ Calling AI...",
-    finalizing: "✅ Finalizing...",
-  };
+  const meta = categoryMeta(post.category);
+  const stage =
+    variant === "processing"
+      ? STAGE_LABELS[post.processing_stage ?? ""] ?? "Processing"
+      : null;
 
   return (
-    <article
-      className={`bg-white rounded-lg shadow-md p-6 mb-6 border border-slate-200 ${
-        STATUS_BADGE[variant || post.status] || "border-slate-200"
-      }`}
-    >
-      <div className="flex justify-between items-start mb-3">
-        <div>
-          <span
-            className={`px-3 py-1 rounded-full text-xs font-medium ${categoryColor
-              .replace("from-", "bg-")
-              .replace("-to-", "-")} text-white`}
-            style={{ backgroundImage: categoryColor }}
+    <article className="rounded-lg border border-stone-200 bg-white p-5 transition-colors hover:border-stone-300 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset ${meta.pill}`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
+              {post.category}
+            </span>
+            <span className="text-[11px] uppercase tracking-[0.12em] text-stone-400">
+              #{post.id}
+            </span>
+          </div>
+          <a
+            href={post.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={post.link}
+            className="mt-2 block truncate text-xs text-stone-500 transition-colors hover:text-stone-900"
           >
-            {post.category}
-          </span>
-          <p className="text-slate-600 mt-2 font-medium truncate md:max-w-[300px]">
-            {post.link}
-          </p>
+            {getDomain(post.link)}
+          </a>
         </div>
-        <span className="text-slate-400 text-sm">ID: {post.id}</span>
+
+        <div className="text-right">
+          {stage ? (
+            <p className="text-xs text-stone-500">{stage}</p>
+          ) : (
+            <p className="text-xs text-stone-400">
+              {formatDate(post.created_at, { month: "short", day: "numeric" })}
+            </p>
+          )}
+        </div>
       </div>
 
-      {post.content && post.status === "pending" && (
-        <div className="mb-4">
-          <p className="text-sm font-medium text-slate-700 mb-1">Preview</p>
-          <p className="text-slate-600 text-sm line-clamp-3">{getPreview(post.content)}</p>
-        </div>
+      {variant === "pending" && post.content && (
+        <p className="mt-4 line-clamp-3 border-t border-stone-100 pt-4 text-sm leading-relaxed text-stone-600">
+          {getPreview(post.content)}
+        </p>
       )}
 
-      {post.processing_stage && variant === "processing" && (
-        <div className="mb-4 flex items-center gap-2">
-          <span className="text-blue-500 text-xs font-medium animate-pulse">
-            {stageText[post.processing_stage] || "Processing..."}
-          </span>
-        </div>
-      )}
-
-      <div className="flex flex-wrap gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-4">
         {variant === "awaiting" && (
           <>
             {onApprove && (
               <button
+                type="button"
                 onClick={() => onApprove(post.id)}
                 disabled={checking}
-                className="bg-emerald-500 text-white px-5 py-2 rounded-md hover:bg-emerald-600 disabled:opacity-60 text-sm font-medium transition-colors"
+                className={buttonPrimary}
               >
-                {checking ? "⏳" : "✓ Approve Processing"}
+                {checking ? "Checking…" : "Approve"}
               </button>
             )}
             {onReject && (
               <button
+                type="button"
                 onClick={() => onReject(post.id)}
-                className="bg-rose-400 text-white px-4 py-2 rounded-md hover:bg-rose-500 text-sm font-medium transition-colors"
+                className={buttonSecondary}
               >
-                ✕ Reject
+                Reject
               </button>
             )}
           </>
         )}
+
         {variant === "processing" && onAbort && (
           <button
+            type="button"
             onClick={() => onAbort(post.id)}
-            className="bg-red-500 text-white px-4 py-2 rounded-md hover:bg-red-600 text-sm font-medium transition-colors"
+            className={buttonSecondary}
           >
-            ⏹ Abort
+            Abort
           </button>
         )}
+
         {variant === "pending" && (
           <>
             {onEdit && (
               <button
+                type="button"
                 onClick={() => onEdit(post)}
-                className="bg-indigo-500 text-white px-4 py-2 rounded-md hover:bg-indigo-600 text-sm font-medium transition-colors"
+                className={buttonSecondary}
               >
-                Edit Content
+                Edit
               </button>
             )}
             {onApprovePublish && (
               <button
+                type="button"
                 onClick={() => onApprovePublish(post.id)}
-                className="bg-emerald-500 text-white px-5 py-2 rounded-md hover:bg-emerald-600 text-sm font-medium transition-colors"
+                className={buttonPrimary}
               >
-                ✓ Approve & Publish
+                Publish
               </button>
             )}
             {onDelete && (
               <button
+                type="button"
                 onClick={() => onDelete(post.id)}
-                className="bg-rose-400 text-white px-4 py-2 rounded-md hover:bg-rose-500 text-sm font-medium transition-colors"
+                className={buttonDanger}
               >
-                ✕ Reject / Delete
+                Reject
               </button>
             )}
           </>
         )}
-        {(variant === "rejected" || variant === "aborted" || variant === "failed") && onDelete && (
-          <button
-            onClick={() => onDelete(post.id)}
-            className="text-slate-400 hover:text-rose-500 text-sm"
-          >
-            Remove
-          </button>
-        )}
+
+        {(variant === "rejected" || variant === "aborted" || variant === "failed") &&
+          onDelete && (
+            <button
+              type="button"
+              onClick={() => onDelete(post.id)}
+              className={buttonDanger}
+            >
+              Remove
+            </button>
+          )}
       </div>
     </article>
   );

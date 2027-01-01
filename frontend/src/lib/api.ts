@@ -124,16 +124,34 @@ export function getPreview(content: string, limit = 120) {
 
 export const CATEGORIES = ["Finance", "Business", "Technology", "Mixed Bag"] as const;
 
-export const CATEGORY_COLORS: Record<string, string> = {
-  Finance: "from-green-500 to-emerald-600",
-  Business: "from-blue-500 to-indigo-600",
-  Technology: "from-purple-500 to-pink-600",
-  "Mixed Bag": "from-orange-500 to-red-600",
-};
+const CATEGORY_META = {
+  Finance: {
+    dot: "bg-emerald-700",
+    pill: "bg-emerald-50 text-emerald-800 ring-emerald-200/70",
+  },
+  Business: {
+    dot: "bg-blue-700",
+    pill: "bg-blue-50 text-blue-800 ring-blue-200/70",
+  },
+  Technology: {
+    dot: "bg-violet-700",
+    pill: "bg-violet-50 text-violet-800 ring-violet-200/70",
+  },
+  "Mixed Bag": {
+    dot: "bg-amber-700",
+    pill: "bg-amber-50 text-amber-800 ring-amber-200/70",
+  },
+} as const;
 
-export const CATEGORY_ICONS: Record<string, string> = {
-  Finance: "💰",
-  Business: "📈",
-  Technology: "💻",
-  "Mixed Bag": "📰",
-};
+export type CategoryMeta = (typeof CATEGORY_META)[keyof typeof CATEGORY_META];
+
+export function categoryMeta(category: string): CategoryMeta {
+  return CATEGORY_META[category as keyof typeof CATEGORY_META] ?? CATEGORY_META["Mixed Bag"];
+}
+
+export function formatDate(
+  value: string,
+  options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" },
+) {
+  return new Date(value).toLocaleDateString("en-US", options);
+}

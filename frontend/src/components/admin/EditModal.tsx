@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { updatePost } from "@/lib/api";
 import type { Post } from "@/types/post";
 
 interface EditModalProps {
@@ -21,41 +20,79 @@ export default function EditModal({
 }: EditModalProps) {
   const [content, setContent] = useState(post?.content ?? "");
 
+  if (!isOpen || !post) return null;
+
   return (
-    <>
-      {isOpen && post && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg p-6 max-w-3xl w-full max-h-[80vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-xl font-semibold text-slate-700">Edit Post Content</h3>
-              <button
-                onClick={onClose}
-                className="text-slate-400 hover:text-slate-600"
-                aria-label="Close"
-              >
-                ✕
-              </button>
-            </div>
-            <textarea
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              className="w-full h-64 p-3 border border-slate-300 rounded-md text-slate-700 resize-y focus:ring-2 focus:ring-blue-400 focus:border-transparent"
-            />
-            <div className="flex gap-3 mt-4">
-              <button
-                onClick={() => onSave(post.id, content)}
-                disabled={saving}
-                className="bg-emerald-500 text-white px-6 py-2 rounded-md hover:bg-emerald-600 disabled:opacity-60"
-              >
-                {saving ? "Saving..." : "Save Changes"}
-              </button>
-              <button onClick={onClose} className="bg-slate-300 text-slate-700 px-4 py-2 rounded-md hover:bg-slate-400">
-                Cancel
-              </button>
-            </div>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-stone-950/40 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="edit-post-title"
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-xl border border-stone-200 bg-white shadow-2xl sm:rounded-xl"
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-stone-200 px-6 py-4">
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.16em] text-stone-400">
+              Edit post
+            </p>
+            <h2
+              id="edit-post-title"
+              className="mt-1 truncate font-serif text-xl text-stone-900"
+            >
+              {post.title || "Post content"}
+            </h2>
           </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close edit dialog"
+            className="rounded-md p-1.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-700"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.5}
+              className="h-4 w-4"
+            >
+              <path d="M5 5l10 10M15 5L5 15" strokeLinecap="round" />
+            </svg>
+          </button>
         </div>
-      )}
-    </>
+
+        <div className="flex-1 overflow-y-auto px-6 py-5">
+          <label
+            htmlFor="post-content"
+            className="text-[11px] font-medium uppercase tracking-[0.14em] text-stone-500"
+          >
+            Content
+          </label>
+          <textarea
+            id="post-content"
+            value={content}
+            onChange={(event) => setContent(event.target.value)}
+            className="mt-2 h-72 w-full resize-y rounded-md border border-stone-300 bg-white px-3 py-3 text-sm leading-relaxed text-stone-800 outline-none transition focus:border-stone-900 focus:ring-1 focus:ring-stone-900"
+          />
+        </div>
+
+        <div className="flex justify-end gap-2 border-t border-stone-200 px-6 py-4">
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => onSave(post.id, content)}
+            disabled={saving}
+            className="inline-flex items-center rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {saving ? "Saving…" : "Save changes"}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

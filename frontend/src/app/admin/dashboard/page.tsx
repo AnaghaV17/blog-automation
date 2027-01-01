@@ -1,21 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { createClient, type User } from "@supabase/supabase-js";
 
 import {
-  fetchPosts as fetchPostsApi,
-  checkSheets,
-  approveProcessing,
-  rejectProcessing,
   abortProcessing,
-  startProcessing,
   approvePost,
-  updatePost,
+  approveProcessing,
+  checkSheets,
   deletePost,
-  CATEGORIES,
-  CATEGORY_COLORS,
-  CATEGORY_ICONS,
+  fetchPosts as fetchPostsApi,
+  rejectProcessing,
+  startProcessing,
+  updatePost,
 } from "@/lib/api";
 import { PostCard } from "@/components/admin/PostCard";
 import EditModal from "@/components/admin/EditModal";
@@ -36,25 +34,68 @@ function getSupabase() {
   return supabaseClient;
 }
 
-const CATEGORY_LABEL_COLOR: Record<string, string> = {
-  Finance: "bg-green-100 text-green-700",
-  Business: "bg-blue-100 text-blue-700",
-  Technology: "bg-purple-100 text-purple-700",
-  "Mixed Bag": "bg-orange-100 text-orange-700",
-};
+type Variant =
+  | "awaiting"
+  | "processing"
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "aborted"
+  | "failed";
+
+function SectionTitle({
+  title,
+  count,
+  note,
+}: {
+  title: string;
+  count: number;
+  note?: string;
+}) {
+  return (
+    <div className="mb-3 flex items-baseline justify-between gap-4 border-b border-stone-200 pb-2.5">
+      <h2 className="flex items-baseline gap-2 font-serif text-xl text-stone-900">
+        {title}
+        <span className="font-sans text-xs text-stone-400">{count}</span>
+      </h2>
+      {note && (
+        <span className="hidden text-[11px] uppercase tracking-[0.14em] text-stone-400 sm:block">
+          {note}
+        </span>
+      )}
+    </div>
+  );
+}
 
 export default function AdminDashboard() {
   const [posts, setPosts] = useState<Post[]>([]);
-  const [user, setUser] = useState<any>(null);
-  const [notification, setNotification] = useState<{ type: string; message: string } | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [notification, setNotification] = useState<{
+    type: string;
+    message: string;
+  } | null>(null);
   const [checkingSheets, setCheckingSheets] = useState(false);
-  const [expandedPosts, setExpandedPosts] = useState<Set<number>>(new Set());
   const [editingPost, setEditingPost] = useState<Post | null>(null);
   const [editContent, setEditContent] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const showNotification = useCallback((type: string, message: string) => {
+    setNotification({ type, message });
+    setTimeout(() => setNotification(null), 5000);
+  }, []);
+
+  const fetchPosts = useCallback(async () => {
+    try {
+      const data = await fetchPostsApi();
+      setPosts(data);
+    } catch {
+      showNotification("error", "Failed to connect to the API. Is the backend running?");
+    }
+  }, [showNotification]);
+
   useEffect(() => {
     let mounted = true;
+
     const checkUser = async () => {
       const sb = getSupabase();
       if (!sb) {
@@ -68,6 +109,7 @@ export default function AdminDashboard() {
         setUser(data.user);
       }
     };
+
     checkUser();
     fetchPosts();
 
@@ -76,22 +118,7 @@ export default function AdminDashboard() {
       mounted = false;
       clearInterval(interval);
     };
-  }, []);
-
-  const fetchPosts = async () => {
-    try {
-      const data = await fetchPostsApi();
-      setPosts(data);
-    } catch (error) {
-      console.error("Error fetching posts:", error);
-      showNotification("error", "Failed to connect to the API. Is the backend running?");
-    }
-  };
-
-  const showNotification = (type: string, message: string) => {
-    setNotification({ type, message });
-    setTimeout(() => setNotification(null), 5000);
-  };
+  }, [fetchPosts]);
 
   const handleCheckSheets = async () => {
     if (!ADMIN_API_KEY) {
@@ -99,19 +126,25 @@ export default function AdminDashboard() {
       return;
     }
     setCheckingSheets(true);
-    showNotification("info", "Checking Google Sheets for new links...");
+    showNotification("info", "Checking Google Sheets for new links…");
     try {
       const data = await checkSheets(ADMIN_API_KEY);
       if (data.new_links_count > 0) {
-        showNotification("success", `Found ${data.new_links_count} new link(s)!`);
+        showNotification("success", `Found ${data.new_links_count} new link(s).`);
         await fetchPosts();
       } else if (data.duplicate_links_count > 0) {
-        showNotification("info", `${data.duplicate_links_count} duplicate link(s) already in the database.`);
+        showNotification(
+          "info",
+          `${data.duplicate_links_count} duplicate link(s) already in the database.`,
+        );
       } else {
-        showNotification("info", data.errors ? "Some sheets weren't accessible." : "No new links found.");
+        showNotification(
+          "info",
+          data.errors ? "Some sheets weren't accessible." : "No new links found.",
+        );
       }
       if (data.errors) console.warn("Sheet errors:", data.errors);
-    } catch (error) {
+    } catch {
       showNotification("error", "Failed to check Google Sheets");
     } finally {
       setCheckingSheets(false);
@@ -122,10 +155,10 @@ export default function AdminDashboard() {
     if (!ADMIN_API_KEY) return;
     try {
       await approveProcessing(id, ADMIN_API_KEY);
-      showNotification("success", "Processing approved! Starting content generation...");
+      showNotification("success", "Processing approved. Starting content generation…");
       await startProcessing(id, ADMIN_API_KEY);
       await fetchPosts();
-    } catch (error) {
+    } catch {
       showNotification("error", "Failed to approve processing");
     }
   };
@@ -134,9 +167,9 @@ export default function AdminDashboard() {
     if (!ADMIN_API_KEY) return;
     try {
       await rejectProcessing(id, ADMIN_API_KEY);
-      showNotification("info", "Processing rejected. Will auto-delete after 10 minutes.");
+      showNotification("info", "Processing rejected. It will be removed automatically in 10 minutes.");
       await fetchPosts();
-    } catch (error) {
+    } catch {
       showNotification("error", "Failed to reject processing");
     }
   };
@@ -148,19 +181,8 @@ export default function AdminDashboard() {
       await abortProcessing(id, ADMIN_API_KEY);
       showNotification("info", "Processing aborted.");
       await fetchPosts();
-    } catch (error) {
+    } catch {
       showNotification("error", "Failed to abort processing");
-    }
-  };
-
-  const handleStartProcessing = async (id: number) => {
-    if (!ADMIN_API_KEY) return;
-    try {
-      await startProcessing(id, ADMIN_API_KEY);
-      showNotification("success", "Processing started!");
-      await fetchPosts();
-    } catch (error) {
-      showNotification("error", "Failed to start processing");
     }
   };
 
@@ -170,7 +192,7 @@ export default function AdminDashboard() {
       await approvePost(id, ADMIN_API_KEY);
       showNotification("success", "Post approved and published!");
       await fetchPosts();
-    } catch (error) {
+    } catch {
       showNotification("error", "Failed to approve post");
     }
   };
@@ -182,7 +204,7 @@ export default function AdminDashboard() {
       await deletePost(id, ADMIN_API_KEY);
       showNotification("success", "Post deleted");
       await fetchPosts();
-    } catch (error) {
+    } catch {
       showNotification("error", "Failed to delete post");
     }
   };
@@ -200,23 +222,20 @@ export default function AdminDashboard() {
       showNotification("success", "Changes saved");
       setEditingPost(null);
       await fetchPosts();
-    } catch (error) {
+    } catch {
       showNotification("error", "Failed to save changes");
     } finally {
       setSaving(false);
     }
   };
 
+  const handleSignOut = async () => {
+    const sb = getSupabase();
+    if (sb) await sb.auth.signOut();
+    window.location.href = "/";
+  };
 
-  if (!user) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="text-center">Loading…</div>
-      </div>
-    );
-  }
-
-  const byStatus = (status: string) => posts.filter((p) => p.status === status);
+  const byStatus = (status: string) => posts.filter((post) => post.status === status);
   const awaiting = byStatus("awaiting_processing_approval");
   const processing = byStatus("processing");
   const pendingReview = byStatus("pending");
@@ -225,251 +244,206 @@ export default function AdminDashboard() {
   const aborted = byStatus("processing_aborted");
   const failed = byStatus("processing_failed");
 
-  const toggleExpand = (postId: number) => {
-    setExpandedPosts((prev) => {
-      const next = new Set(prev);
-      if (next.has(postId)) next.delete(postId);
-      else next.add(postId);
-      return next;
-    });
-  };
+  const renderPosts = (items: Post[], variant: Variant, empty: string) => (
+    <div className="space-y-3">
+      {items.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-stone-300 bg-white/50 px-4 py-6 text-sm text-stone-500">
+          {empty}
+        </div>
+      ) : (
+        items.map((post) => (
+          <PostCard
+            key={post.id}
+            post={post}
+            variant={variant}
+            checking={checkingSheets}
+            onApprove={handleApproveProcessing}
+            onReject={handleRejectProcessing}
+            onAbort={handleAbortProcessing}
+            onEdit={handleEdit}
+            onApprovePublish={handleApprovePublish}
+            onDelete={handleDelete}
+          />
+        ))
+      )}
+    </div>
+  );
 
-  const isExpanded = (id: number) => expandedPosts.has(id);
+  if (!user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f7f6f3]">
+        <div className="h-8 w-8 animate-spin rounded-full border-[1.5px] border-stone-300 border-t-stone-900" />
+      </div>
+    );
+  }
+
+  const stats = [
+    { label: "Awaiting", value: awaiting.length },
+    { label: "Processing", value: processing.length },
+    { label: "Pending review", value: pendingReview.length },
+    { label: "Published", value: approved.length },
+  ];
 
   return (
-    <div className="min-h-screen bg-slate-50 py-8">
-      {notification && (
-        <div className={`fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 flex items-center gap-2 ${
-          notification.type === "success"
-            ? "bg-emerald-500 text-white"
-            : notification.type === "error"
-              ? "bg-rose-500 text-white"
-              : "bg-blue-500 text-white"
-        }`}>
-          {notification.type === "success" ? "✓" : notification.type === "error" ? "✕" : "ℹ"}
-          {notification.message}
-        </div>
-      )}
-
-      <div className="max-w-6xl mx-auto px-4">
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-semibold text-slate-700">Admin Dashboard</h1>
-          <div className="flex gap-2 items-center">
+    <div className="min-h-screen bg-[#f7f6f3] text-[#1c1b19]">
+      <header className="sticky top-0 z-20 border-b border-stone-200/80 bg-[#f7f6f3]/85 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
+          <div className="flex items-baseline gap-2.5">
+            <Link href="/" className="font-serif text-lg tracking-tight">
+              AI Journal
+            </Link>
+            <span className="hidden text-[10px] uppercase tracking-[0.2em] text-stone-400 sm:inline">
+              Dashboard
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={handleCheckSheets}
               disabled={checkingSheets}
-              className="px-4 py-2 rounded-md hover:bg-slate-200 disabled:opacity-50 transition-colors text-slate-600"
-              title="Check Google Sheets for new links"
+              className="rounded-md bg-stone-900 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {checkingSheets ? "⏳ Checking…" : "📥 Check Sheets"}
+              {checkingSheets ? "Checking…" : "Check sheets"}
             </button>
             <button
+              type="button"
               onClick={fetchPosts}
-              className="text-slate-500 hover:text-slate-700"
-              title="Refresh"
+              className="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-50"
             >
-              ↻
+              Refresh
             </button>
             <button
-              onClick={() => getSupabase()?.auth.signOut().then(() => window.location.href = "/")}
-              className="text-slate-500 hover:text-slate-700 px-2"
-              title="Logout"
+              type="button"
+              onClick={handleSignOut}
+              className="rounded-md px-3 py-1.5 text-xs font-medium text-stone-500 transition-colors hover:text-stone-900"
             >
-              Logout
+              Sign out
             </button>
           </div>
         </div>
+      </header>
 
-        {!ADMIN_API_KEY && (
-          <div className="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-lg mb-6 text-sm">
-            ⚠️ NEXT_PUBLIC_ADMIN_API_KEY is not configured. Admin actions will fail until it is set.
+      <main className="mx-auto max-w-6xl px-6 py-10">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-stone-500">
+              Overview
+            </p>
+            <h1 className="mt-1 font-serif text-3xl tracking-tight text-stone-900">
+              Post pipeline
+            </h1>
+            <p className="mt-1 text-sm text-stone-500">
+              Review generated drafts and manage the publishing queue.
+            </p>
           </div>
-        )}
+          {!ADMIN_API_KEY && (
+            <span className="rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
+              Admin API key not configured
+            </span>
+          )}
+        </div>
 
-        <section className="mb-12">
-          <h2 className="text-2xl font-medium text-slate-600 mb-4 flex items-center gap-2">
-            <span className="w-3 h-3 bg-amber-400 rounded-full"></span>
-            Awaiting Processing Approval ({awaiting.length})
-          </h2>
-          {awaiting.length === 0 ? (
-            <p className="text-slate-400">No new links. Use "Check Sheets" above to import from Google Sheets.</p>
-          ) : (
-            <div className="grid gap-4">
-              {awaiting.map((post) => (
-                <PostCard
-                  key={post.id}
-                  post={post}
-                  variant="awaiting"
-                  categoryColor={CATEGORY_COLORS[post.category] ?? CATEGORY_COLORS["Mixed Bag"]}
-                  categoryIcon={CATEGORY_ICONS[post.category]}
-                  onApprove={handleApproveProcessing}
-                  onReject={handleRejectProcessing}
-                  checking={checkingSheets}
-                />
-              ))}
+        <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {stats.map((stat) => (
+            <div
+              key={stat.label}
+              className="rounded-lg border border-stone-200 bg-white px-4 py-4"
+            >
+              <p className="text-[11px] uppercase tracking-[0.14em] text-stone-500">
+                {stat.label}
+              </p>
+              <p className="mt-1 font-serif text-3xl text-stone-900">{stat.value}</p>
             </div>
+          ))}
+        </div>
+
+        <section className="mt-10">
+          <SectionTitle
+            title="Awaiting processing"
+            count={awaiting.length}
+            note="Approve to start"
+          />
+          {renderPosts(
+            awaiting,
+            "awaiting",
+            "No links are waiting for approval.",
           )}
         </section>
 
-        <section className="mb-12">
-          <h2 className="text-2xl font-medium text-slate-600 mb-4 flex items-center gap-2">
-            <span className="w-3 h-3 bg-blue-400 rounded-full animate-pulse"></span>
-            Processing ({processing.length})
-          </h2>
-          {processing.length === 0 ? (
-            <p className="text-slate-400">No posts currently processing.</p>
-          ) : (
-            <div className="grid gap-4">
-              {processing.map((post) => (
-                <PostCard
-                  key={post.id}
-                  post={post}
-                  variant="processing"
-                  categoryColor={CATEGORY_COLORS[post.category] ?? CATEGORY_COLORS["Mixed Bag"]}
-                  categoryIcon={CATEGORY_ICONS[post.category]}
-                  processingStage={post.processing_stage}
-                  onAbort={handleAbortProcessing}
-                />
-              ))}
-            </div>
-          )}
+        <section className="mt-10">
+          <SectionTitle
+            title="Processing"
+            count={processing.length}
+            note="Generated automatically"
+          />
+          {renderPosts(processing, "processing", "Nothing is processing right now.")}
         </section>
 
-        <section className="mb-12">
-          <h2 className="text-2xl font-medium text-slate-600 mb-4 flex items-center gap-2">
-            <span className="w-3 h-3 bg-purple-400 rounded-full"></span>
-            Pending Review ({pendingReview.length})
-          </h2>
-          {pendingReview.length === 0 ? (
-            <p className="text-slate-400">No posts pending review.</p>
-          ) : (
-            <div className="grid gap-4">
-              {pendingReview.map((post) => (
-                <PostCard
-                  key={post.id}
-                  post={post}
-                  variant="pending"
-                  categoryColor={CATEGORY_COLORS[post.category] ?? CATEGORY_COLORS["Mixed Bag"]}
-                  categoryIcon={CATEGORY_ICONS[post.category]}
-                  onEdit={handleEdit}
-                  onApprovePublish={handleApprovePublish}
-                  onDelete={handleDelete}
-                />
-              ))}
-            </div>
+        <section className="mt-10">
+          <SectionTitle
+            title="Pending review"
+            count={pendingReview.length}
+            note="Needs a decision"
+          />
+          {renderPosts(
+            pendingReview,
+            "pending",
+            "No drafts are waiting for review.",
           )}
         </section>
 
         {approved.length > 0 && (
-          <section className="mb-12">
-            <h2 className="text-2xl font-medium text-slate-600 mb-4 flex items-center gap-2">
-              <span className="w-3 h-3 bg-emerald-400 rounded-full"></span>
-              Published Posts ({approved.length})
-            </h2>
-            {CATEGORIES.map((category) => {
-              const categoryPosts = approved.filter((p) => p.category === category);
-              if (categoryPosts.length === 0) return null;
-              return (
-                <div key={category} className="mb-6">
-                  <h3 className="text-lg font-medium text-slate-500 mb-3 flex items-center gap-2">
-                    <span className={`px-2 py-0.5 rounded text-xs font-medium ${CATEGORY_LABEL_COLOR[category]}`}>
-                      {category}
-                    </span>
-                    <span className="text-slate-400 text-sm">({categoryPosts.length})</span>
-                  </h3>
-                  <div className="space-y-3">
-                    {categoryPosts.map((post) => (
-                      <PostCard
-                        key={post.id}
-                        post={post}
-                        variant="approved"
-                        categoryColor={CATEGORY_COLORS[post.category] ?? CATEGORY_COLORS["Mixed Bag"]}
-                        categoryIcon={CATEGORY_ICONS[post.category]}
-                        onEdit={handleEdit}
-                        onDelete={handleDelete}
-                      />
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
+          <section className="mt-10">
+            <SectionTitle title="Published" count={approved.length} note="Live" />
+            {renderPosts(approved, "approved", "")}
           </section>
         )}
 
         {rejected.length > 0 && (
-          <section className="mb-12">
-            <h2 className="text-2xl font-medium text-slate-600 mb-4 flex items-center gap-2">
-              <span className="w-3 h-3 bg-rose-400 rounded-full"></span>
-              Rejected ({rejected.length})
-            </h2>
-            <div className="grid gap-4">
-              {rejected.map((post) => (
-                <PostCard
-                  key={post.id}
-                  post={post}
-                  variant="rejected"
-                  categoryColor={CATEGORY_COLORS[post.category] ?? CATEGORY_COLORS["Mixed Bag"]}
-                  categoryIcon={CATEGORY_ICONS[post.category]}
-                  onDelete={handleDelete}
-                />
-              ))}
-            </div>
-            <p className="text-xs text-slate-400 mt-2">
-              Rejected posts are auto-deleted after 10 minutes.
-            </p>
+          <section className="mt-10">
+            <SectionTitle title="Rejected" count={rejected.length} />
+            {renderPosts(rejected, "rejected", "")}
           </section>
         )}
 
         {aborted.length > 0 && (
-          <section className="mb-12">
-            <h2 className="text-2xl font-medium text-slate-600 mb-4 flex items-center gap-2">
-              <span className="w-3 h-3 bg-orange-400 rounded-full"></span>
-              Aborted ({aborted.length})
-            </h2>
-            <div className="grid gap-4">
-              {aborted.map((post) => (
-                <PostCard
-                  key={post.id}
-                  post={post}
-                  variant="aborted"
-                  categoryColor={CATEGORY_COLORS[post.category] ?? CATEGORY_COLORS["Mixed Bag"]}
-                  categoryIcon={CATEGORY_ICONS[post.category]}
-                  onDelete={handleDelete}
-                />
-              ))}
-            </div>
+          <section className="mt-10">
+            <SectionTitle title="Aborted" count={aborted.length} />
+            {renderPosts(aborted, "aborted", "")}
           </section>
         )}
 
         {failed.length > 0 && (
-          <section className="mb-12">
-            <h2 className="text-2xl font-medium text-slate-600 mb-4 flex items-center gap-2">
-              <span className="w-3 h-3 bg-red-400 rounded-full"></span>
-              Failed ({failed.length})
-            </h2>
-            <div className="grid gap-4">
-              {failed.map((post) => (
-                <PostCard
-                  key={post.id}
-                  post={post}
-                  variant="failed"
-                  categoryColor={CATEGORY_COLORS[post.category] ?? CATEGORY_COLORS["Mixed Bag"]}
-                  categoryIcon={CATEGORY_ICONS[post.category]}
-                  onDelete={handleDelete}
-                />
-              ))}
-            </div>
+          <section className="mt-10">
+            <SectionTitle title="Failed" count={failed.length} />
+            {renderPosts(failed, "failed", "")}
           </section>
         )}
 
         <EditModal
+          key={editingPost?.id ?? "closed"}
           post={editingPost}
           isOpen={!!editingPost}
           onClose={() => setEditingPost(null)}
           onSave={handleSaveEdit}
           saving={saving}
         />
-      </div>
+
+        {notification && (
+          <div
+            role="status"
+            className={`fixed right-4 top-4 z-50 max-w-sm rounded-lg border bg-white px-4 py-3 text-sm text-stone-800 shadow-lg ${
+              notification.type === "success"
+                ? "border-l-2 border-emerald-600"
+                : notification.type === "error"
+                  ? "border-l-2 border-rose-600"
+                  : "border-l-2 border-stone-400"
+            }`}
+          >
+            {notification.message}
+          </div>
+        )}
+      </main>
     </div>
   );
 }

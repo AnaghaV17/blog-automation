@@ -2,18 +2,22 @@ import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+    <div className="flex min-h-screen items-center justify-center bg-[#f7f6f3] px-6">
       <div className="text-center">
-        <h1 className="text-6xl font-bold text-slate-800">404</h1>
-        <p className="mt-2 text-lg text-slate-500">Page not found</p>
-        <p className="mt-4 text-slate-400">
-          The page you're looking for doesn't exist.
+        <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-stone-400">
+          404
+        </p>
+        <h1 className="mt-3 font-serif text-4xl tracking-tight text-stone-900">
+          This page wandered off.
+        </h1>
+        <p className="mt-3 text-sm text-stone-500">
+          The link may be broken, or the page may no longer exist.
         </p>
         <Link
           href="/"
-          className="mt-6 inline-block px-6 py-3 bg-slate-800 text-white rounded-lg hover:bg-slate-900 transition-colors text-sm font-medium"
+          className="mt-6 inline-flex items-center rounded-md bg-stone-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-stone-800"
         >
-          Go back home
+          Back to all posts
         </Link>
       </div>
     </div>

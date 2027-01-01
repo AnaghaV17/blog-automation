@@ -1,9 +1,10 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 
-import { fetchPost, getTitle } from "@/lib/api";
+import { fetchPost, categoryMeta, formatDate, getTitle } from "@/lib/api";
 import type { Post } from "@/types/post";
 
 function BlogContent() {
@@ -20,14 +21,14 @@ function BlogContent() {
       router.replace("/");
       return;
     }
+
     const postId = Number(id);
     fetchPost(postId)
       .then((data) => {
         setPost(data);
         setLoading(false);
       })
-      .catch((err) => {
-        console.error("Error fetching post:", err);
+      .catch(() => {
         setError("Unable to load this post.");
         setLoading(false);
       });
@@ -37,26 +38,26 @@ function BlogContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-slate-400 mt-4">Loading...</p>
-        </div>
+      <div className="flex min-h-screen items-center justify-center bg-[#f7f6f3]">
+        <div className="h-8 w-8 animate-spin rounded-full border-[1.5px] border-stone-300 border-t-stone-900" />
       </div>
     );
   }
 
   if (error || !post) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+      <div className="flex min-h-screen items-center justify-center bg-[#f7f6f3] px-6">
         <div className="text-center">
-          <p className="text-slate-400">{error || "Post not found"}</p>
-          <button
-            onClick={() => router.push("/")}
-            className="mt-4 text-blue-500 hover:text-blue-700"
+          <p className="font-serif text-2xl text-stone-800">Post not found</p>
+          <p className="mt-2 text-sm text-stone-500">
+            {error ?? "This essay may no longer be available."}
+          </p>
+          <Link
+            href="/"
+            className="mt-6 inline-block text-xs uppercase tracking-[0.16em] text-stone-900 underline underline-offset-4 hover:text-stone-500"
           >
-            Go back home
-          </button>
+            Back to all posts
+          </Link>
         </div>
       </div>
     );
@@ -64,72 +65,87 @@ function BlogContent() {
 
   const paragraphs = post.content
     .split("\n\n")
-    .map((p) => p.trim())
+    .map((paragraph) => paragraph.trim())
     .filter(Boolean);
 
+  const meta = categoryMeta(post.category);
+
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="bg-white border-b border-slate-200">
-        <div className="max-w-3xl mx-auto px-4 py-4">
-          <a
+    <div className="min-h-screen bg-[#f7f6f3] text-[#1c1b19]">
+      <header className="border-b border-stone-200/80">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+          <Link href="/" className="font-serif text-lg tracking-tight">
+            AI Journal
+          </Link>
+          <Link
             href="/"
-            className="text-slate-500 hover:text-slate-700 flex items-center gap-2"
+            className="text-[11px] uppercase tracking-[0.16em] text-stone-500 transition-colors hover:text-stone-900"
           >
-            ← Back to all posts
-          </a>
+            All posts
+          </Link>
         </div>
       </header>
 
-      <article className="max-w-3xl mx-auto px-4 py-12">
-        <div className="mb-6">
+      <article className="mx-auto max-w-2xl px-6 py-14 sm:py-20">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span
-            className="inline-block bg-blue-50 text-blue-600 px-3 py-1 rounded-full text-xs font-medium"
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset ${meta.pill}`}
           >
+            <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
             {post.category}
           </span>
-          <span className="text-slate-400 text-sm ml-3">
-            {new Date(post.created_at).toLocaleDateString("en-US", {
-              year: "numeric",
-              month: "long",
-              day: "numeric",
-            })}
+          <span className="text-[11px] uppercase tracking-[0.14em] text-stone-400">
+            {formatDate(post.created_at)}
           </span>
         </div>
 
-        <h1 className="text-4xl font-bold text-slate-800 mb-6">
+        <h1 className="mt-5 font-serif text-4xl leading-[1.1] tracking-tight text-stone-900 sm:text-5xl">
           {getTitle(post)}
         </h1>
 
-        <div className="max-w-none mb-12 space-y-6 text-slate-600 leading-relaxed">
-          {paragraphs.map((p, i) => (
-            <p key={i} className="mb-4">{p}</p>
-          ))}
-        </div>
-
-        {post.sources && post.sources.length > 0 && (
-          <div className="border-t border-slate-200 pt-8 mt-8">
-            <h3 className="text-lg font-semibold text-slate-700 mb-4">Sources</h3>
-            <ul className="space-y-3">
-              {post.sources.slice(0, 5).map((source, idx) => (
-                <li key={idx}>
-                  <a
-                    href={source.link}
-                    className="text-blue-500 hover:text-blue-700 hover:underline transition-colors"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {idx + 1}. {source.title}
-                  </a>
-                </li>
-              ))}
-            </ul>
+        <div className="mt-8 border-t border-stone-200 pt-8">
+          <div className="font-serif text-[19px] leading-[1.8] text-stone-800">
+            {paragraphs.map((paragraph, index) => (
+              <p
+                key={index}
+                className={index === 0 ? "text-[20px] leading-[1.7] text-stone-900" : "mt-5"}
+              >
+                {paragraph}
+              </p>
+            ))}
           </div>
-        )}
+
+          {post.sources && post.sources.length > 0 && (
+            <div className="mt-12 border-t border-stone-200 pt-8">
+              <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-stone-400">
+                Sources
+              </p>
+              <ol className="mt-4 space-y-3">
+                {post.sources.slice(0, 5).map((source, index) => (
+                  <li key={`${source.link}-${index}`}>
+                    <a
+                      href={source.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group inline-flex items-start gap-2 text-sm text-stone-600 transition-colors hover:text-stone-900"
+                    >
+                      <span className="mt-1.5 h-px w-3 shrink-0 bg-stone-300 group-hover:bg-stone-900" />
+                      <span>{source.title || source.link}</span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </div>
       </article>
 
-      <footer className="bg-white border-t border-slate-200 py-8 mt-12">
-        <div className="max-w-3xl mx-auto px-4 text-center text-slate-400 text-sm">
-          <p>Powered by AI • Generated automatically from curated sources</p>
+      <footer className="border-t border-stone-200">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6 text-xs text-stone-400">
+          <span className="font-serif text-sm text-stone-500">AI Journal</span>
+          <Link href="/" className="transition-colors hover:text-stone-700">
+            All posts
+          </Link>
         </div>
       </footer>
     </div>
@@ -138,7 +154,13 @@ function BlogContent() {
 
 export default function BlogPost() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">Loading…</div>}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#f7f6f3]">
+          <div className="h-8 w-8 animate-spin rounded-full border-[1.5px] border-stone-300 border-t-stone-900" />
+        </div>
+      }
+    >
       <BlogContent />
     </Suspense>
   );

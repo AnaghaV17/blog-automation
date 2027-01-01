@@ -13,13 +13,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AI Blog — Automated Insights from Curated Sources",
+  title: "AI Journal — Curated essays",
   description:
-    "A blog of AI-generated articles covering finance, business, technology, and more. Posts are generated from curated sources and reviewed before publishing.",
+    "AI-generated essays on finance, business, and technology, written from curated sources and reviewed before publication.",
   openGraph: {
     type: "website",
     locale: "en_US",
-    siteName: "AI Blog",
+    siteName: "AI Journal",
   },
 };
 
