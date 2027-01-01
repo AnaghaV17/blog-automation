@@ -62,8 +62,10 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
+    # Wildcard origins are fine here: admin endpoints require the X-API-Key
+    # header, and the browser-facing Supabase auth does not use cookies.
     allow_origins=settings.CORS_ORIGINS if settings.CORS_ORIGINS != ["*"] else ["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
