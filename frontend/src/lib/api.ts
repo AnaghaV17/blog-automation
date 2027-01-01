@@ -14,10 +14,20 @@ const API_URL = (() => {
   return process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 })();
 
+
+
+function logRequest(method: string, url: string, status?: number, body?: unknown) {
+  console.debug(`[api] ${method} ${url}`, status !== undefined ? `-> ${status}` : "", body ?? "");
+}
+
 export async function fetchPosts(): Promise<Post[]> {
-  const res = await fetch(`${API_URL}/posts`, { cache: "no-store" });
+  const url = `${API_URL}/posts`;
+  logRequest("GET", url);
+  const res = await fetch(url, { cache: "no-store" });
+  const data = await res.json().catch(() => null);
+  logRequest("GET", url, res.status, data);
   if (!res.ok) throw new Error(`Failed to fetch posts: ${res.statusText}`);
-  return (await res.json()) as Post[];
+  return data as Post[];
 }
 
 export async function fetchPost(id: number): Promise<Post> {

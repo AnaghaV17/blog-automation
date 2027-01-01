@@ -8,7 +8,7 @@ const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 const nextConfig: NextConfig = {
   // Static export for GitHub Pages hosting.
   output: "export",
-  trailingSlash: true,
+  trailingSlash: false,
   basePath,
   assetPrefix: basePath,
   images: {
