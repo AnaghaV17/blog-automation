@@ -23,6 +23,17 @@ const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 const ADMIN_API_KEY = process.env.NEXT_PUBLIC_ADMIN_API_KEY ?? "";
 
+const BASE_PATH =
+  process.env.NEXT_PUBLIC_BASE_PATH ||
+  (typeof window !== "undefined" &&
+  window.location.pathname.startsWith("/blog-automation")
+    ? "/blog-automation"
+    : "");
+
+const redirect = (path: string) => {
+  window.location.href = `${BASE_PATH}${path}`;
+};
+
 // Lazily create the Supabase client only on the client side.
 // Creating it at module scope breaks static export when env vars are
 // placeholders (e.g. during `next build` on GitHub Pages).
@@ -99,12 +110,12 @@ export default function AdminDashboard() {
     const checkUser = async () => {
       const sb = getSupabase();
       if (!sb) {
-        if (mounted) window.location.href = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/admin/login`;
+        if (mounted) redirect("/admin/login");
         return;
       }
       const { data } = await sb.auth.getUser();
       if (!data.user) {
-        if (mounted) window.location.href = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/admin/login`;
+        if (mounted) redirect("/admin/login");
       } else if (mounted) {
         setUser(data.user);
       }
@@ -232,7 +243,7 @@ export default function AdminDashboard() {
   const handleSignOut = async () => {
     const sb = getSupabase();
     if (sb) await sb.auth.signOut();
-    window.location.href = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/`;
+    redirect("/");
   };
 
   const byStatus = (status: string) => posts.filter((post) => post.status === status);

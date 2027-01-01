@@ -6,6 +6,17 @@ import { createClient } from "@supabase/supabase-js";
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 
+const BASE_PATH =
+  process.env.NEXT_PUBLIC_BASE_PATH ||
+  (typeof window !== "undefined" &&
+  window.location.pathname.startsWith("/blog-automation")
+    ? "/blog-automation"
+    : "");
+
+const redirect = (path: string) => {
+  window.location.href = `${BASE_PATH}${path}`;
+};
+
 // Lazily create the Supabase client only on the client side.
 // Creating it at module scope breaks static export when env vars are
 // placeholders (e.g. during `next build` on GitHub Pages).
@@ -49,7 +60,7 @@ export default function AdminLogin() {
         const { error: signInError } = await sb.auth.signInWithPassword({ email, password });
 
         if (!signInError) {
-          window.location.href = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/admin/dashboard`;
+          redirect("/admin/dashboard");
           return;
         }
 
@@ -91,7 +102,7 @@ export default function AdminLogin() {
             setMessage({ type: "error", text: error.message });
           }
         } else {
-          window.location.href = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/admin/dashboard`;
+          redirect("/admin/dashboard");
         }
       }
     } catch {
