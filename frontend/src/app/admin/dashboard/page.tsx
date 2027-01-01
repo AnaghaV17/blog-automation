@@ -21,12 +21,20 @@ import { PostCard } from "@/components/admin/PostCard";
 import EditModal from "@/components/admin/EditModal";
 import type { Post } from "@/types/post";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
-
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 const ADMIN_API_KEY = process.env.NEXT_PUBLIC_ADMIN_API_KEY ?? "";
+
+// Lazily create the Supabase client only on the client side.
+// Creating it at module scope breaks static export when env vars are
+// placeholders (e.g. during `next build` on GitHub Pages).
+let supabaseClient: ReturnType<typeof createClient> | null = null;
+function getSupabase() {
+  if (!supabaseClient && SUPABASE_URL && SUPABASE_ANON_KEY) {
+    supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+  return supabaseClient;
+}
 
 const CATEGORY_LABEL_COLOR: Record<string, string> = {
   Finance: "bg-green-100 text-green-700",
@@ -48,7 +56,12 @@ export default function AdminDashboard() {
   useEffect(() => {
     let mounted = true;
     const checkUser = async () => {
-      const { data } = await supabase.auth.getUser();
+      const sb = getSupabase();
+      if (!sb) {
+        if (mounted) window.location.href = "/admin/login";
+        return;
+      }
+      const { data } = await sb.auth.getUser();
       if (!data.user) {
         if (mounted) window.location.href = "/admin/login";
       } else if (mounted) {
@@ -103,7 +116,7 @@ export default function AdminDashboard() {
     } finally {
       setCheckingSheets(false);
     }
-
+  };
 
   const handleApproveProcessing = async (id: number) => {
     if (!ADMIN_API_KEY) return;
@@ -256,6 +269,13 @@ export default function AdminDashboard() {
               title="Refresh"
             >
               ↻
+            </button>
+            <button
+              onClick={() => getSupabase()?.auth.signOut().then(() => window.location.href = "/")}
+              className="text-slate-500 hover:text-slate-700 px-2"
+              title="Logout"
+            >
+              Logout
             </button>
           </div>
         </div>
@@ -453,4 +473,3 @@ export default function AdminDashboard() {
     </div>
   );
 }
-  };

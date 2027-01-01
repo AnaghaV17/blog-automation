@@ -3,10 +3,19 @@
 import { useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+
+// Lazily create the Supabase client only on the client side.
+// Creating it at module scope breaks static export when env vars are
+// placeholders (e.g. during `next build` on GitHub Pages).
+let supabaseClient: ReturnType<typeof createClient> | null = null;
+function getSupabase() {
+  if (!supabaseClient && SUPABASE_URL && SUPABASE_ANON_KEY) {
+    supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+  return supabaseClient;
+}
 
 export default function AdminLogin() {
   const [email, setEmail] = useState("");
@@ -23,12 +32,19 @@ export default function AdminLogin() {
     
     setLoading(true);
     setMessage(null);
-    
+
+    const sb = getSupabase();
+    if (!sb) {
+      setMessage({type: "error", text: "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY."});
+      setLoading(false);
+      return;
+    }
+
     try {
       if (isSignUp) {
         // For sign up, we need to create user in Supabase
         // Check if user already exists by trying to sign in first
-        const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+        const { error: signInError } = await sb.auth.signInWithPassword({ email, password });
         
         if (!signInError) {
           // User already exists, just sign in
@@ -37,7 +53,7 @@ export default function AdminLogin() {
         }
         
         // Try to sign up - this will only work if email confirmation is OFF in Supabase
-        const { error } = await supabase.auth.signUp({ 
+        const { error } = await sb.auth.signUp({ 
           email, 
           password,
           options: {
@@ -55,7 +71,7 @@ export default function AdminLogin() {
           setIsSignUp(false); // Switch to sign in mode
         }
       } else {
-        const { error, data } = await supabase.auth.signInWithPassword({ email, password });
+        const { error, data } = await sb.auth.signInWithPassword({ email, password });
         if (error) {
           // Check for specific error messages
           if (error.message.includes("Invalid login credentials")) {
