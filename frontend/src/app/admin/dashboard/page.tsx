@@ -99,12 +99,12 @@ export default function AdminDashboard() {
     const checkUser = async () => {
       const sb = getSupabase();
       if (!sb) {
-        if (mounted) window.location.href = "/admin/login";
+        if (mounted) window.location.href = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/admin/login`;
         return;
       }
       const { data } = await sb.auth.getUser();
       if (!data.user) {
-        if (mounted) window.location.href = "/admin/login";
+        if (mounted) window.location.href = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/admin/login`;
       } else if (mounted) {
         setUser(data.user);
       }
@@ -232,7 +232,7 @@ export default function AdminDashboard() {
   const handleSignOut = async () => {
     const sb = getSupabase();
     if (sb) await sb.auth.signOut();
-    window.location.href = "/";
+    window.location.href = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/`;
   };
 
   const byStatus = (status: string) => posts.filter((post) => post.status === status);

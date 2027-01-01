@@ -49,7 +49,7 @@ export default function AdminLogin() {
         const { error: signInError } = await sb.auth.signInWithPassword({ email, password });
 
         if (!signInError) {
-          window.location.href = "/admin/dashboard";
+          window.location.href = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/admin/dashboard`;
           return;
         }
 
@@ -91,7 +91,7 @@ export default function AdminLogin() {
             setMessage({ type: "error", text: error.message });
           }
         } else {
-          window.location.href = "/admin/dashboard";
+          window.location.href = `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/admin/dashboard`;
         }
       }
     } catch {
