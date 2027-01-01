@@ -60,11 +60,11 @@ app = FastAPI(
     version="2.0.0",
 )
 
+# Allow all origins: admin endpoints are protected by X-API-Key, and no cookies
+# are used, so wildcard CORS is safe and avoids preflight 400s.
 app.add_middleware(
     CORSMiddleware,
-    # Wildcard origins are fine here: admin endpoints require the X-API-Key
-    # header, and the browser-facing Supabase auth does not use cookies.
-    allow_origins=settings.CORS_ORIGINS if settings.CORS_ORIGINS != ["*"] else ["*"],
+    allow_origins=["*"],
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
